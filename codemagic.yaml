@@ -1,0 +1,36 @@
+workflows:
+  build-ipa:
+    name: Build IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Instalar XcodeGen
+        script: brew install xcodegen
+      - name: Generar proyecto
+        script: cd VPSFiles && xcodegen generate
+      - name: Compilar (sin firmar)
+        script: |
+          cd VPSFiles
+          xcodebuild \
+            -project VPSFiles.xcodeproj \
+            -scheme VPSFiles \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Empaquetar .ipa
+        script: |
+          cd VPSFiles
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/VPSFiles.app Payload/
+          zip -qry VPSFiles.ipa Payload
+    artifacts:
+      - VPSFiles/VPSFiles.ipa
