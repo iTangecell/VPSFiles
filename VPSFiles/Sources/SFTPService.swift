@@ -59,7 +59,7 @@ final class SFTPService: ObservableObject {
         let names = try await sftp.listDirectory(atPath: path)
         var items: [RemoteItem] = []
         for name in names {
-            for component in name.path {
+            for component in name.components {
                 let filename = component.filename
                 if filename == "." || filename == ".." { continue }
                 let isDir: Bool
