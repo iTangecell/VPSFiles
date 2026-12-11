@@ -2,7 +2,7 @@ name: VPSFiles
 options:
   bundleIdPrefix: com.roberto
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 
 packages:
   Citadel:
