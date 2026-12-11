@@ -1,0 +1,41 @@
+name: VPSFiles
+options:
+  bundleIdPrefix: com.roberto
+  deploymentTarget:
+    iOS: "16.0"
+
+packages:
+  Citadel:
+    url: https://github.com/orlandos-nl/Citadel
+    from: 0.7.0
+  NIO:
+    url: https://github.com/apple/swift-nio
+    from: 2.60.0
+
+targets:
+  VPSFiles:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: Citadel
+      - package: NIO
+        product: NIOCore
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: VPS Files
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.roberto.vpsfiles
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
