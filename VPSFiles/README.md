@@ -1,4 +1,4 @@
-# VPS Files 2.0
+# VPS Files 2.1
 
 App de iOS (iOS 17 o superior) para administrar tus VPS desde el iPhone.
 
@@ -8,6 +8,11 @@ App de iOS (iOS 17 o superior) para administrar tus VPS desde el iPhone.
 - **Comandos:** cada servidor tiene sus propios botones de comandos. Trae «Reiniciar VPS», disco, memoria y procesos, más plantillas (Nginx, Apache, Docker, PM2, actualizar paquetes, logs, puertos...). Arriba se muestra el estado del VPS: sistema, tiempo encendido, carga, RAM y disco.
 - **Portapapeles:** guarda comandos con un apodo (y una nota opcional). Es común a todos tus servidores y también se abre desde la pantalla de inicio sin estar conectado. Toca para copiar, desliza a la derecha para ejecutarlo en el servidor conectado. En la Terminal aparecen como accesos rápidos, y puedes guardar cualquier comando con el botón del marcador o manteniendo presionado un resultado.
 - **Terminal:** escribe comandos y ve la salida. `cd` cambia de carpeta. Los programas interactivos (nano, vim, top) no funcionan.
+
+- **Editor de texto:** toca un archivo de texto (config, logs, scripts, .env…) para verlo y editarlo; «Guardar» lo escribe directo en el VPS.
+- **Subir carpetas:** el botón de subir acepta archivos y carpetas completas (con subcarpetas). En iPad también puedes arrastrar y soltar.
+- **Reconexión automática:** si la conexión se cae (por ejemplo, al volver a la app), se reconecta sola y reintenta. También puedes tocar el nombre del servidor y elegir «Reconectar».
+- **Bloqueo con Face ID:** en Ajustes (engrane de la pantalla de inicio).
 
 ## Opciones de cada comando
 - **Ejecutar como administrador:** si entras como root se ejecuta directo; si no, usa `sudo` sin contraseña (requiere NOPASSWD en sudoers).

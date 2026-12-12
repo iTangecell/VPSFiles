@@ -13,6 +13,8 @@ struct ServerListView: View {
     @State private var errorText: String?
     @State private var deleting: ServerProfile?
     @State private var showSnippets = false
+    @State private var showSettings = false
+    @EnvironmentObject private var lock: AppLock
 
     var body: some View {
         NavigationStack {
@@ -53,13 +55,20 @@ struct ServerListView: View {
                         Label("Portapapeles", systemImage: "doc.on.clipboard.fill")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: {
+                        Image(systemName: "gearshape.fill")
+                    }
                     Button {
                         editing = ServerProfile(name: "", host: "", colorIndex: store.servers.count)
                     } label: {
                         Image(systemName: "plus.circle.fill").font(.title2)
                     }
                 }
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+                    .environmentObject(lock)
             }
             .sheet(isPresented: $showSnippets) {
                 NavigationStack {

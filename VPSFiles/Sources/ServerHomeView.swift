@@ -40,15 +40,22 @@ struct ServerHomeView: View {
     }
 }
 
-/// Botón con el nombre del servidor y la opción de desconectar.
+/// Botón con el nombre del servidor y las opciones de reconectar y desconectar.
 struct ServerMenuButton: View {
     @EnvironmentObject private var session: SSHSession
+    @State private var errorText: String?
 
     var body: some View {
         Menu {
             if let profile = session.profile {
                 Text(profile.address)
             }
+            Button {
+                Task { await reconnect() }
+            } label: {
+                Label("Reconectar", systemImage: "arrow.clockwise")
+            }
+            .disabled(session.isReconnecting)
             Button(role: .destructive) {
                 Task { await session.disconnect() }
             } label: {
@@ -56,11 +63,29 @@ struct ServerMenuButton: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Circle().fill(Color.green).frame(width: 8, height: 8)
+                if session.isReconnecting {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Circle().fill(Color.green).frame(width: 8, height: 8)
+                }
                 Text(session.profile?.displayName ?? "")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
+        }
+        .alert("No se pudo reconectar",
+               isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorText ?? "")
+        }
+    }
+
+    private func reconnect() async {
+        do {
+            try await session.reconnect()
+        } catch {
+            errorText = errorMessage(error)
         }
     }
 }

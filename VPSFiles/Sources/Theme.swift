@@ -69,6 +69,9 @@ func errorMessage(_ error: Error) -> String {
     }
     let text = String(describing: error)
     let lower = text.lowercased()
+    if lower.contains("closed channel") || lower.contains("eof") {
+        return "Se perdió la conexión con el servidor. Toca el nombre del servidor y elige «Reconectar»."
+    }
     if lower.contains("auth") {
         return "Usuario o contraseña incorrectos, o el servidor no permite entrar con contraseña."
     }

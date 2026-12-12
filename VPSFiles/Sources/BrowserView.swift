@@ -39,6 +39,8 @@ struct FileBrowserView: View {
     @State private var renameText = ""
     @State private var deleting: RemoteItem?
     @State private var shareURL: URL?
+    @State private var editorItem: RemoteItem?
+    @State private var isDropTargeted = false
 
     private var sortMode: SortMode { SortMode(rawValue: sortModeRaw) ?? .name }
     private var isRoot: Bool { path == session.startPath }
@@ -109,7 +111,7 @@ struct FileBrowserView: View {
                 }
                 Menu {
                     Button { showNewFolder = true } label: { Label("Nueva carpeta", systemImage: "folder.badge.plus") }
-                    Button { showImporter = true } label: { Label("Subir archivos", systemImage: "square.and.arrow.up") }
+                    Button { showImporter = true } label: { Label("Subir archivos o carpetas", systemImage: "square.and.arrow.up") }
                     Divider()
                     Picker("Ordenar por", selection: $sortModeRaw) {
                         ForEach(SortMode.allCases) { mode in
@@ -128,15 +130,20 @@ struct FileBrowserView: View {
         }
         .task { await reload() }
         .refreshable { await reload() }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.folder, .item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            Task {
-                await perform {
-                    for url in urls {
-                        try await session.upload(localURL: url, toDirectory: path)
-                    }
-                }
-            }
+            handleIncoming(urls)
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            handleIncoming(urls)
+            return !urls.isEmpty
+        } isTargeted: { targeted in
+            isDropTargeted = targeted
+        }
+        .overlay { dropOverlay }
+        .sheet(item: $editorItem, onDismiss: { Task { await reload() } }) { item in
+            FileEditorView(item: item)
+                .environmentObject(session)
         }
         .alert("Nueva carpeta", isPresented: $showNewFolder) {
             TextField("Nombre", text: $newFolderName)
@@ -183,6 +190,22 @@ struct FileBrowserView: View {
     }
 
     @ViewBuilder
+    private var dropOverlay: some View {
+        if isDropTargeted {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                .background(Theme.accent.opacity(0.08))
+                .overlay(
+                    Label("Suelta para subir aquí", systemImage: "square.and.arrow.down.on.square")
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                )
+                .padding(10)
+                .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder
     private var emptyOverlay: some View {
         if isLoading && items.isEmpty {
             ProgressView()
@@ -190,7 +213,7 @@ struct FileBrowserView: View {
             ContentUnavailableView(
                 search.isEmpty ? "Carpeta vacía" : "Sin resultados",
                 systemImage: search.isEmpty ? "folder" : "magnifyingglass",
-                description: Text(search.isEmpty ? "Sube archivos con el botón de arriba." : "Prueba con otro nombre.")
+                description: Text(search.isEmpty ? "Sube archivos o carpetas con el botón de arriba." : "Prueba con otro nombre.")
             )
         }
     }
@@ -203,7 +226,7 @@ struct FileBrowserView: View {
             }
         } else {
             Button {
-                Task { await download(item) }
+                open(item)
             } label: {
                 FileRow(item: item)
             }
@@ -213,6 +236,11 @@ struct FileBrowserView: View {
 
     @ViewBuilder
     private func menu(for item: RemoteItem) -> some View {
+        if item.isEditableText {
+            Button { editorItem = item } label: {
+                Label("Ver y editar", systemImage: "pencil.and.list.clipboard")
+            }
+        }
         if !item.isDirectory {
             Button { Task { await download(item) } } label: {
                 Label("Descargar y compartir", systemImage: "square.and.arrow.down")
@@ -228,6 +256,34 @@ struct FileBrowserView: View {
         Divider()
         Button(role: .destructive) { deleting = item } label: {
             Label("Eliminar", systemImage: "trash")
+        }
+    }
+
+    /// Archivos de texto se abren en el editor; el resto se descarga para compartir.
+    private func open(_ item: RemoteItem) {
+        if item.isEditableText {
+            editorItem = item
+        } else {
+            Task { await download(item) }
+        }
+    }
+
+    /// Sube archivos y carpetas elegidos o arrastrados.
+    private func handleIncoming(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        Task {
+            await perform {
+                for url in urls {
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+                    if accessing { url.stopAccessingSecurityScopedResource() }
+                    if isFolder {
+                        try await session.uploadDirectory(localURL: url, toDirectory: path)
+                    } else {
+                        try await session.upload(localURL: url, toDirectory: path)
+                    }
+                }
+            }
         }
     }
 
