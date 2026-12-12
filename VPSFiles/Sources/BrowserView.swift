@@ -163,8 +163,14 @@ struct FileBrowserView: View {
 
     // MARK: Lista
 
+    /// La selección solo se activa en modo «Seleccionar». Si estuviera siempre activa,
+    /// tocar una carpeta la marcaría en lugar de abrirla.
+    private var selectionBinding: Binding<Set<String>>? {
+        isSelecting ? $selection : nil
+    }
+
     private var mainList: some View {
-        List(selection: $selection) {
+        List(selection: selectionBinding) {
             Section {
                 PathHeader(path: path, count: visibleItems.count)
             }
