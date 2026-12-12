@@ -251,7 +251,7 @@ final class SSHSession: ObservableObject {
         var text = String(buffer: buffer)
         var code: Int?
         if let range = text.range(of: "\n" + Self.exitMarker, options: .backwards) {
-            code = Int(text[range.upperBound...].trimmed)
+            code = Int(String(text[range.upperBound...]).trimmed)
             text = String(text[..<range.lowerBound])
         }
         while text.hasSuffix("\n") { text.removeLast() }
