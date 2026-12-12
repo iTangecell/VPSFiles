@@ -54,6 +54,8 @@ final class SSHSession: ObservableObject {
     private var client: SSHClient?
     private var sftp: SFTPClient?
 
+    var isConnected: Bool { profile != nil }
+
     private static let chunkSize = 64 * 1024
     private static let exitMarker = "__VPSFILES_EXIT__"
 
