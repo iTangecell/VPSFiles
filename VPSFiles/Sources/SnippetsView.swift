@@ -31,40 +31,11 @@ struct SnippetsView: View {
         List {
             Section {
                 ForEach(filtered) { snippet in
-                    Button {
-                        copy(snippet)
-                    } label: {
-                        SnippetRow(snippet: snippet, isRunning: runningID == snippet.id)
-                    }
-                    .foregroundStyle(.primary)
-                    .listRowBackground(Color.white.opacity(0.05))
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button { deleting = snippet } label: { Label("Borrar", systemImage: "trash") }
-                            .tint(.red)
-                        Button { editing = snippet } label: { Label("Editar", systemImage: "pencil") }
-                            .tint(.orange)
-                    }
-                    .swipeActions(edge: .leading) {
-                        if session.isConnected {
-                            Button { Task { await run(snippet) } } label: { Label("Ejecutar", systemImage: "play.fill") }
-                                .tint(.green)
-                        }
-                    }
-                    .contextMenu {
-                        Button { copy(snippet) } label: { Label("Copiar", systemImage: "doc.on.doc") }
-                        if session.isConnected {
-                            Button { Task { await run(snippet) } } label: {
-                                Label("Ejecutar en \(session.profile?.displayName ?? "el servidor")", systemImage: "play.fill")
-                            }
-                        }
-                        Button { editing = snippet } label: { Label("Editar", systemImage: "pencil") }
-                        Divider()
-                        Button(role: .destructive) { deleting = snippet } label: { Label("Eliminar", systemImage: "trash") }
-                    }
+                    row(for: snippet)
                 }
             } footer: {
                 if !store.snippets.isEmpty {
-                    Text("Toca para copiar. Desliza a la izquierda para editar o borrar\(session.isConnected ? " y a la derecha para ejecutar" : "").")
+                    Text(footerText)
                 }
             }
         }
@@ -123,6 +94,64 @@ struct SnippetsView: View {
         } message: {
             Text(errorText ?? "")
         }
+    }
+
+    private var footerText: String {
+        let base = "Toca para copiar. Desliza a la izquierda para editar o borrar"
+        return session.isConnected ? base + " y a la derecha para ejecutar." : base + "."
+    }
+
+    private var serverName: String {
+        session.profile?.displayName ?? "el servidor"
+    }
+
+    private func row(for snippet: Snippet) -> some View {
+        let running: Bool = runningID == snippet.id
+        return Button {
+            copy(snippet)
+        } label: {
+            SnippetRow(snippet: snippet, isRunning: running)
+        }
+        .foregroundStyle(Color.primary)
+        .listRowBackground(Color.white.opacity(0.05))
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            trailingActions(for: snippet)
+        }
+        .swipeActions(edge: .leading) {
+            leadingActions(for: snippet)
+        }
+        .contextMenu {
+            menuActions(for: snippet)
+        }
+    }
+
+    @ViewBuilder
+    private func trailingActions(for snippet: Snippet) -> some View {
+        Button { deleting = snippet } label: { Label("Borrar", systemImage: "trash") }
+            .tint(Color.red)
+        Button { editing = snippet } label: { Label("Editar", systemImage: "pencil") }
+            .tint(Color.orange)
+    }
+
+    @ViewBuilder
+    private func leadingActions(for snippet: Snippet) -> some View {
+        if session.isConnected {
+            Button { Task { await run(snippet) } } label: { Label("Ejecutar", systemImage: "play.fill") }
+                .tint(Color.green)
+        }
+    }
+
+    @ViewBuilder
+    private func menuActions(for snippet: Snippet) -> some View {
+        Button { copy(snippet) } label: { Label("Copiar", systemImage: "doc.on.doc") }
+        if session.isConnected {
+            Button { Task { await run(snippet) } } label: {
+                Label("Ejecutar en " + serverName, systemImage: "play.fill")
+            }
+        }
+        Button { editing = snippet } label: { Label("Editar", systemImage: "pencil") }
+        Divider()
+        Button(role: .destructive) { deleting = snippet } label: { Label("Eliminar", systemImage: "trash") }
     }
 
     @ViewBuilder
