@@ -121,18 +121,18 @@ extension Color {
     }
 }
 
-private let onlineColor = Color(widgetHex: 0x4ADE80)
-private let offlineColor = Color(widgetHex: 0xF87171)
-private let neutralColor = Color(widgetHex: 0x94A3B8)
-private let accentColor = Color(widgetHex: 0x22D3EE)
+private let widgetOnline = Color(widgetHex: 0x4ADE80)
+private let widgetOffline = Color(widgetHex: 0xF87171)
+private let widgetNeutral = Color(widgetHex: 0x94A3B8)
+private let widgetAccent = Color(widgetHex: 0x22D3EE)
 
 struct StatusWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: StatusEntry
 
     private var stateColor: Color {
-        guard entry.configured else { return neutralColor }
-        return entry.isOnline ? onlineColor : offlineColor
+        guard entry.configured else { return widgetNeutral }
+        return entry.isOnline ? widgetOnline : widgetOffline
     }
 
     private var stateText: String {
@@ -176,7 +176,7 @@ struct StatusWidgetView: View {
             HStack {
                 Image(systemName: "server.rack")
                     .font(.headline)
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(widgetAccent)
                 Spacer()
                 statusDot
             }
@@ -204,7 +204,7 @@ struct StatusWidgetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "server.rack")
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(widgetAccent)
                     Text(entry.name)
                         .font(.headline)
                         .foregroundStyle(Color.white)
