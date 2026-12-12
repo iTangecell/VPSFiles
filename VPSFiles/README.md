@@ -1,27 +1,22 @@
-# VPS Files
+# VPS Files 2.0
 
-App de iOS para conectarte por SFTP a tu VPS y mover archivos.
+App de iOS (iOS 17 o superior) para administrar tus VPS desde el iPhone.
 
 ## Qué hace
-- Conecta con usuario y contraseña (se guarda en el Llavero del iPhone si quieres).
-- Navega carpetas y muestra el tamaño de cada archivo.
-- **Subir:** botón de la flecha hacia arriba. Puedes elegir varios archivos desde la app Archivos.
-- **Descargar:** toca un archivo. Se guarda en *Archivos > En mi iPhone > VPS Files* y se abre el menú de compartir.
-- **Deslizar a la izquierda:** borrar o renombrar (las carpetas solo se borran si están vacías).
-- **Nueva carpeta:** botón de la carpeta con el signo +.
+- **Varios servidores:** guarda cada VPS con nombre, color, IP, puerto, usuario y contraseña (cifrada en el Llavero).
+- **Archivos:** navega, busca, ordena, sube varios archivos a la vez con barra de progreso, descarga y comparte, renombra, crea carpetas y borra (las carpetas se borran con todo su contenido, previa confirmación). Mantén presionado o desliza un archivo para ver más opciones.
+- **Comandos:** cada servidor tiene sus propios botones de comandos. Trae «Reiniciar VPS», disco, memoria y procesos, más plantillas (Nginx, Apache, Docker, PM2, actualizar paquetes, logs, puertos...). Arriba se muestra el estado del VPS: sistema, tiempo encendido, carga, RAM y disco.
+- **Portapapeles:** guarda comandos con un apodo (y una nota opcional). Es común a todos tus servidores y también se abre desde la pantalla de inicio sin estar conectado. Toca para copiar, desliza a la derecha para ejecutarlo en el servidor conectado. En la Terminal aparecen como accesos rápidos, y puedes guardar cualquier comando con el botón del marcador o manteniendo presionado un resultado.
+- **Terminal:** escribe comandos y ve la salida. `cd` cambia de carpeta. Los programas interactivos (nano, vim, top) no funcionan.
 
-## Generar el .ipa (sin Mac)
-1. Crea un repositorio en GitHub y sube todo el contenido de esta carpeta, incluida `.github/`.
-2. Ve a la pestaña **Actions**. El workflow "Build IPA" se ejecuta solo con cada push a `main`, o puedes lanzarlo con **Run workflow**.
-3. Cuando termine (unos 5 a 10 minutos), entra a la ejecución y descarga el artifact **VPSFiles-ipa**. Viene en un .zip, y adentro está `VPSFiles.ipa`.
+## Opciones de cada comando
+- **Ejecutar como administrador:** si entras como root se ejecuta directo; si no, usa `sudo` sin contraseña (requiere NOPASSWD en sudoers).
+- **Pedir confirmación:** muestra un aviso antes de ejecutar.
+- **Cierra la conexión:** para reiniciar o apagar. Se lanza en segundo plano a los 2 segundos y la app se desconecta.
 
-## Instalar en el iPhone
-1. En tu PC instala **Sideloadly** (o AltStore).
-2. Conecta el iPhone por cable, arrastra `VPSFiles.ipa` y entra con tu Apple ID.
-3. En el iPhone ve a *Ajustes > General > VPN y gestión de dispositivos*, confía en tu Apple ID y activa el *Modo de desarrollador* si te lo pide.
-4. Con un Apple ID gratuito la app caduca a los 7 días; vuelve a instalarla con Sideloadly.
+## Compilar
+Codemagic usa el `codemagic.yaml` de la raíz del repositorio (workflow **Build IPA**). El .ipa sale en *Artifacts*.
 
 ## Notas
-- **Llave del servidor:** la app acepta cualquier llave de host (`.acceptAnything()`), así que no detecta un ataque de intermediario. Para uso personal está bien. Si quieres más seguridad, se puede fijar la huella de tu VPS.
-- **Archivos grandes:** se cargan completos en memoria. Para archivos de varios GB habría que transferir por partes.
-- Si tu VPS solo acepta llaves SSH (sin contraseña), falta agregar autenticación por llave.
+- La app acepta la llave de cualquier servidor (no verifica la huella del host).
+- Solo autenticación con contraseña.
