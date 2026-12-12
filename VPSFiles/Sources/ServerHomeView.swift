@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ServerHomeView: View {
     @EnvironmentObject private var session: SSHSession
+    @StateObject private var pty = PTYController()
 
     var body: some View {
         TabView {
@@ -19,7 +20,7 @@ struct ServerHomeView: View {
             .tabItem { Label("Comandos", systemImage: "bolt.fill") }
 
             NavigationStack {
-                TerminalView()
+                TerminalTabView()
             }
             .tabItem { Label("Terminal", systemImage: "terminal.fill") }
 
@@ -37,6 +38,8 @@ struct ServerHomeView: View {
             }
         }
         .animation(.spring(duration: 0.35), value: session.transfer)
+        .environmentObject(pty)
+        .onDisappear { pty.stop() }
     }
 }
 

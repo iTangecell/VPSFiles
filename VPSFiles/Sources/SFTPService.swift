@@ -1,6 +1,7 @@
 import Foundation
 import Citadel
 import NIOCore
+import NIOSSH
 
 struct RemoteItem: Identifiable, Hashable {
     let name: String
@@ -615,6 +616,25 @@ final class SSHSession: ObservableObject {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    // MARK: Terminal interactiva
+
+    /// Abre una terminal real (PTY) en el servidor. `perform` recibe la salida y el canal para escribir.
+    func openShell(cols: Int, rows: Int,
+                   perform: @escaping (TTYOutput, TTYStdinWriter) async throws -> Void) async throws {
+        await checkConnection()
+        guard let client else { throw SessionError.notConnected }
+        let request = SSHChannelRequestEvent.PseudoTerminalRequest(
+            wantReply: true,
+            term: "xterm-256color",
+            terminalCharacterWidth: max(cols, 20),
+            terminalRowHeight: max(rows, 5),
+            terminalPixelWidth: 0,
+            terminalPixelHeight: 0,
+            terminalModes: .init([.ECHO: 1])
+        )
+        try await client.withPTY(request, perform: perform)
     }
 
     // MARK: Comandos

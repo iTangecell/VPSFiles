@@ -122,7 +122,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Versión", value: "2.2")
+                    LabeledContent("Versión", value: "2.3")
                 } footer: {
                     Text("Las contraseñas se guardan cifradas en el Llavero de este iPhone y nunca dentro del código de la app.")
                 }

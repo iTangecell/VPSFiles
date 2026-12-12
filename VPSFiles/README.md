@@ -1,4 +1,4 @@
-# VPS Files 2.2
+# VPS Files 2.3
 
 App de iOS (iOS 17 o superior) para administrar tus VPS desde el iPhone.
 
@@ -7,7 +7,10 @@ App de iOS (iOS 17 o superior) para administrar tus VPS desde el iPhone.
 - **Archivos:** navega, busca, ordena, sube varios archivos a la vez con barra de progreso, descarga y comparte, renombra, crea carpetas y borra (las carpetas se borran con todo su contenido, previa confirmación). Mantén presionado o desliza un archivo para ver más opciones.
 - **Comandos:** cada servidor tiene sus propios botones de comandos. Trae «Reiniciar VPS», disco, memoria y procesos, más plantillas (Nginx, Apache, Docker, PM2, actualizar paquetes, logs, puertos...). Arriba se muestra el estado del VPS: sistema, tiempo encendido, carga, RAM y disco.
 - **Portapapeles:** guarda comandos con un apodo (y una nota opcional). Es común a todos tus servidores y también se abre desde la pantalla de inicio sin estar conectado. Toca para copiar, desliza a la derecha para ejecutarlo en el servidor conectado. En la Terminal aparecen como accesos rápidos, y puedes guardar cualquier comando con el botón del marcador o manteniendo presionado un resultado.
-- **Terminal:** escribe comandos y ve la salida. `cd` cambia de carpeta. Los programas interactivos (nano, vim, top) no funcionan.
+- **Terminal:** dos modos arriba de la pestaña.
+  - **Interactiva:** una terminal real; funcionan nano, htop, vim, top y los programas que piden confirmación. Trae atajos (Ctrl+C, Ctrl+X, Ctrl+O, Esc, Tab).
+  - **Comandos:** el modo anterior, con accesos rápidos e historial.
+- **Widget «Estado del VPS»:** pantalla de inicio (pequeño y mediano) y pantalla bloqueada. Muestra si el servidor responde y en cuántos milisegundos; se revisa cada ~15 minutos. Para configurarlo: mantén presionado el widget › Editar widget › escribe el nombre, la IP y el puerto. No usa tu contraseña.
 
 - **Editor de texto:** toca un archivo de texto (config, logs, scripts, .env…) para verlo y editarlo; «Guardar» lo escribe directo en el VPS.
 - **Subir carpetas:** el botón de subir acepta archivos y carpetas completas (con subcarpetas). En iPad también puedes arrastrar y soltar.

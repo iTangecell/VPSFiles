@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-struct TerminalView: View {
+struct CommandTerminalView: View {
     @EnvironmentObject private var session: SSHSession
     @EnvironmentObject private var store: ServerStore
 

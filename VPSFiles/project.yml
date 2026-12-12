@@ -12,6 +12,14 @@ packages:
   NIO:
     url: https://github.com/apple/swift-nio
     from: 2.60.0
+  NIOSSH:
+    # Misma versión que usa Citadel (fork de swift-nio-ssh).
+    url: https://github.com/Wellz26/swift-nio-ssh.git
+    minVersion: 0.3.4
+    maxVersion: 0.4.0
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.2.5
 
 targets:
   VPSFiles:
@@ -22,6 +30,11 @@ targets:
       - package: Citadel
       - package: NIO
         product: NIOCore
+      - package: NIOSSH
+        product: NIOSSH
+      - package: SwiftTerm
+        product: SwiftTerm
+      - target: VPSFilesWidget
     info:
       path: Sources/Info.plist
       properties:
@@ -40,6 +53,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.roberto.vpsfiles
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
-        MARKETING_VERSION: "2.2"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "2.3"
+        CURRENT_PROJECT_VERSION: "5"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  VPSFilesWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Estado del VPS
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.roberto.vpsfiles.widget
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "2.3"
+        CURRENT_PROJECT_VERSION: "5"
+        SKIP_INSTALL: YES
