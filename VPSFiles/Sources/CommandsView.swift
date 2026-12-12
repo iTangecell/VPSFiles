@@ -23,6 +23,8 @@ struct CommandsView: View {
                            stats: stats,
                            loading: loadingStats)
 
+                toolsGrid
+
                 HStack {
                     Text("Comandos rápidos").font(.title3.bold())
                     Spacer()
@@ -108,6 +110,31 @@ struct CommandsView: View {
         }
     }
 
+    private var toolsGrid: some View {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10),
+                                GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                NavigationLink {
+                    LiveLogView()
+                } label: {
+                    ToolCard(title: "Logs en vivo", icon: "waveform.path.ecg",
+                             colors: [Color(hex: 0x4ADE80), Color(hex: 0x0EA5E9)])
+                }
+                NavigationLink {
+                    ServicesView()
+                } label: {
+                    ToolCard(title: "Servicios", icon: "gearshape.2.fill",
+                             colors: [Color(hex: 0xA78BFA), Color(hex: 0x6366F1)])
+                }
+                NavigationLink {
+                    DockerView()
+                } label: {
+                    ToolCard(title: "Docker", icon: "shippingbox.fill",
+                             colors: [Color(hex: 0x38BDF8), Color(hex: 0x2563EB)])
+                }
+            }
+            .buttonStyle(.plain)
+    }
+
     private func tap(_ command: SavedCommand) {
         if command.confirm || command.disconnects {
             confirming = command
@@ -142,6 +169,36 @@ struct CommandsView: View {
             }
         }
         stats = values
+    }
+}
+
+// MARK: - Herramientas
+
+struct ToolCard: View {
+    let title: String
+    let icon: String
+    let colors: [Color]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 44, height: 44)
+            .shadow(color: colors[0].opacity(0.45), radius: 8, y: 3)
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 }
 

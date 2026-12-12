@@ -8,6 +8,7 @@ struct RemoteItem: Identifiable, Hashable {
     let isDirectory: Bool
     let isSymlink: Bool
     let size: UInt64?
+    let permissions: UInt32?
 
     var id: String { path }
     var isHidden: Bool { name.hasPrefix(".") }
@@ -22,6 +23,29 @@ struct RemoteItem: Identifiable, Hashable {
         "dockerfile", "makefile", ".env", "hosts", ".bashrc", ".profile", ".zshrc",
         "authorized_keys", "crontab", ".gitignore", ".htaccess", "readme",
     ]
+
+    private static let previewExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff",
+        "pdf", "mp4", "mov", "m4v", "mp3", "m4a", "wav", "aac",
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "rtf", "key", "pages", "numbers", "usdz",
+    ]
+    private static let archiveSuffixes = [".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tar", ".zip"]
+
+    /// Se puede ver con Vista Previa (imágenes, PDF, videos, audio, documentos).
+    var isPreviewable: Bool {
+        !isDirectory && Self.previewExtensions.contains(fileExtension)
+    }
+
+    /// Archivo comprimido que se puede descomprimir en el servidor.
+    var archiveSuffix: String? {
+        guard !isDirectory else { return nil }
+        let lower = name.lowercased()
+        return Self.archiveSuffixes.first { lower.hasSuffix($0) }
+    }
+
+    var isLog: Bool {
+        !isDirectory && (fileExtension == "log" || name.lowercased().hasSuffix(".log.1"))
+    }
 
     /// Archivos que se pueden abrir en el editor (texto y de tamaño razonable).
     var isEditableText: Bool {
@@ -40,6 +64,20 @@ struct CommandResult: Identifiable {
     let date = Date()
 
     var succeeded: Bool { exitCode == 0 }
+}
+
+/// Archivos marcados para copiar o mover a otra carpeta del servidor.
+struct FileClipboard: Equatable {
+    var paths: [String]
+    var isMove: Bool
+}
+
+enum ArchiveFormat: String, CaseIterable, Identifiable {
+    case zip
+    case tarGz
+    var id: String { rawValue }
+    var title: String { self == .zip ? ".zip" : ".tar.gz" }
+    var fileExtension: String { self == .zip ? "zip" : "tar.gz" }
 }
 
 struct TransferState: Equatable {
@@ -67,6 +105,7 @@ final class SSHSession: ObservableObject {
     @Published private(set) var startPath = "/"
     @Published private(set) var isReconnecting = false
     @Published var transfer: TransferState?
+    @Published var fileClipboard: FileClipboard?
     /// Mensaje para mostrar en la lista de servidores después de desconectar.
     @Published var notice: String?
 
@@ -127,6 +166,7 @@ final class SSHSession: ObservableObject {
         lastPassword = nil
         await closeConnection()
         transfer = nil
+        fileClipboard = nil
         profile = nil
     }
 
@@ -209,7 +249,8 @@ final class SSHSession: ObservableObject {
                     path: fullPath,
                     isDirectory: isDir,
                     isSymlink: isLink,
-                    size: component.attributes.size
+                    size: component.attributes.size,
+                    permissions: component.attributes.permissions.map { $0 & 0o7777 }
                 ))
             }
         }
@@ -220,13 +261,24 @@ final class SSHSession: ObservableObject {
     func download(_ item: RemoteItem) async throws -> URL {
         transfer = TransferState(title: "Descargando \(item.name)", progress: 0)
         defer { transfer = nil }
-        return try await withReconnect { try await self.downloadNow(item) }
-    }
-
-    private func downloadNow(_ item: RemoteItem) async throws -> URL {
-        let sftp = try requireSFTP()
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let destination = docs.appendingPathComponent(item.name)
+        return try await withReconnect { try await self.downloadNow(item, to: destination) }
+    }
+
+    /// Descarga a una carpeta temporal para Vista Previa (no ocupa espacio de forma permanente).
+    func downloadForPreview(_ item: RemoteItem) async throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Preview", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let destination = folder.appendingPathComponent(item.name)
+        transfer = TransferState(title: "Abriendo \(item.name)", progress: 0)
+        defer { transfer = nil }
+        return try await withReconnect { try await self.downloadNow(item, to: destination) }
+    }
+
+    private func downloadNow(_ item: RemoteItem, to destination: URL) async throws -> URL {
+        let sftp = try requireSFTP()
         try? FileManager.default.removeItem(at: destination)
 
         let file = try await sftp.openFile(filePath: item.path, flags: .read)
@@ -420,6 +472,148 @@ final class SSHSession: ObservableObject {
             try await withReconnect {
                 try await self.requireSFTP().remove(at: item.path)
             }
+        }
+    }
+
+    // MARK: Copiar, mover, comprimir, permisos
+
+    /// Pega en `directory` lo que haya en el portapapeles de archivos.
+    func pasteClipboard(_ clipboard: FileClipboard, into directory: String) async throws {
+        var existing = Set(try await list(directory).map(\.name))
+        for source in clipboard.paths {
+            let name = (source as NSString).lastPathComponent
+            let parent = (source as NSString).deletingLastPathComponent
+            if clipboard.isMove && parent == directory { continue }
+            if directory == source || directory.hasPrefix(source + "/") {
+                throw SessionError.message("No puedes \(clipboard.isMove ? "mover" : "copiar") «\(name)» dentro de sí misma.")
+            }
+            let target = Self.uniqueName(name, existing: existing)
+            existing.insert(target)
+            let destination = Self.join(directory, target)
+            let command = clipboard.isMove
+                ? "mv -- \(Self.quote(source)) \(Self.quote(destination))"
+                : "cp -a -- \(Self.quote(source)) \(Self.quote(destination))"
+            let result = try await run(command)
+            if result.exitCode != 0 {
+                throw SessionError.message(result.output.isEmpty ? "No se pudo pegar «\(name)»." : result.output)
+            }
+        }
+        fileClipboard = nil
+    }
+
+    /// Comprime elementos de una misma carpeta. Devuelve el nombre del archivo creado.
+    func compress(_ items: [RemoteItem], in directory: String, name: String, format: ArchiveFormat) async throws -> String {
+        guard !items.isEmpty else { return "" }
+        let existing = Set(try await list(directory).map(\.name))
+        var base = name.trimmed.isEmpty ? "archivo" : name.trimmed
+        for suffix in [".zip", ".tar.gz", ".tgz"] where base.lowercased().hasSuffix(suffix) {
+            base = String(base.dropLast(suffix.count))
+        }
+        let archive = Self.uniqueName(base + "." + format.fileExtension, existing: existing)
+        let names = items.map { Self.quote($0.name) }.joined(separator: " ")
+        let command: String
+        switch format {
+        case .zip:
+            command = "cd \(Self.quote(directory)) && zip -r -q \(Self.quote(archive)) \(names)"
+        case .tarGz:
+            command = "cd \(Self.quote(directory)) && tar -czf \(Self.quote(archive)) -- \(names)"
+        }
+        transfer = TransferState(title: "Comprimiendo en \(archive)", progress: 0.5)
+        defer { transfer = nil }
+        let result = try await run(command)
+        if result.exitCode == 127 || result.output.contains("not found") {
+            throw SessionError.message(format == .zip
+                ? "El servidor no tiene «zip» instalado. Usa .tar.gz o instálalo con: apt install zip"
+                : "El servidor no tiene «tar» instalado.")
+        }
+        if result.exitCode != 0 {
+            throw SessionError.message(result.output.isEmpty ? "No se pudo comprimir." : result.output)
+        }
+        return archive
+    }
+
+    /// Descomprime un archivo en una carpeta nueva con su nombre. Devuelve el nombre de la carpeta.
+    func extract(_ item: RemoteItem, in directory: String) async throws -> String {
+        guard let suffix = item.archiveSuffix else {
+            throw SessionError.message("Este archivo no es un comprimido compatible.")
+        }
+        let existing = Set(try await list(directory).map(\.name))
+        let base = String(item.name.dropLast(suffix.count))
+        let folder = Self.uniqueName(base.isEmpty ? "extraido" : base, existing: existing)
+        let target = Self.join(directory, folder)
+        let extractCommand = suffix == ".zip"
+            ? "unzip -q -o \(Self.quote(item.path)) -d \(Self.quote(target))"
+            : "tar -xf \(Self.quote(item.path)) -C \(Self.quote(target))"
+        transfer = TransferState(title: "Descomprimiendo \(item.name)", progress: 0.5)
+        defer { transfer = nil }
+        let result = try await run("mkdir -p -- \(Self.quote(target)) && \(extractCommand)")
+        if result.exitCode != 0 {
+            _ = try? await run("rmdir -- \(Self.quote(target))")
+            if result.exitCode == 127 || result.output.contains("not found") {
+                throw SessionError.message(suffix == ".zip"
+                    ? "El servidor no tiene «unzip» instalado. Instálalo con: apt install unzip"
+                    : "El servidor no tiene «tar» instalado.")
+            }
+            throw SessionError.message(result.output.isEmpty ? "No se pudo descomprimir." : result.output)
+        }
+        return folder
+    }
+
+    func changePermissions(_ item: RemoteItem, mode: UInt32, recursive: Bool) async throws {
+        let octal = String(mode & 0o7777, radix: 8)
+        let flag = recursive ? "-R " : ""
+        let result = try await run("chmod \(flag)\(octal) -- \(Self.quote(item.path))")
+        if result.exitCode != 0 {
+            throw SessionError.message(result.output.isEmpty ? "No se pudieron cambiar los permisos." : result.output)
+        }
+    }
+
+    nonisolated static func uniqueName(_ name: String, existing: Set<String>) -> String {
+        guard existing.contains(name) else { return name }
+        let lower = name.lowercased()
+        var ext = ""
+        for suffix in [".tar.gz", ".tar.bz2", ".tar.xz"] where lower.hasSuffix(suffix) {
+            ext = String(name.suffix(suffix.count))
+        }
+        if ext.isEmpty {
+            let simple = (name as NSString).pathExtension
+            if !simple.isEmpty && !name.hasPrefix(".") { ext = "." + simple }
+        }
+        let base = String(name.dropLast(ext.count))
+        var index = 1
+        while true {
+            let suffix = index == 1 ? " (copia)" : " (copia \(index))"
+            let candidate = base + suffix + ext
+            if !existing.contains(candidate) { return candidate }
+            index += 1
+        }
+    }
+
+    // MARK: Salida en vivo
+
+    /// Ejecuta un comando largo (tail -f, journalctl -f, docker logs -f) y entrega su salida a medida que llega.
+    func streamOutput(_ command: String, asRoot: Bool) async throws -> AsyncThrowingStream<String, Error> {
+        guard let client else { throw SessionError.notConnected }
+        let body = asRoot ? Self.elevated(command) : command
+        let script = "{ \(body)\n} 2>&1"
+        let source = try await client.executeCommandStream("sh -c \(Self.quote(script))")
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await event in source {
+                        switch event {
+                        case .stdout(let buffer), .stderr(let buffer):
+                            continuation.yield(String(buffer: buffer))
+                        default:
+                            break
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 

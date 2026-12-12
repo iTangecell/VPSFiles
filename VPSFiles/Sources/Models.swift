@@ -106,6 +106,13 @@ final class ServerStore: ObservableObject {
         }
     }
 
+    /// Lectura directa de los servidores guardados (para Siri y Atajos, fuera de la interfaz).
+    nonisolated static func loadSavedServers() -> [ServerProfile] {
+        guard let data = UserDefaults.standard.data(forKey: "servers.v1"),
+              let servers = try? JSONDecoder().decode([ServerProfile].self, from: data) else { return [] }
+        return servers
+    }
+
     func server(id: UUID?) -> ServerProfile? {
         guard let id else { return nil }
         return servers.first { $0.id == id }
