@@ -50,25 +50,46 @@ final class PTYController: ObservableObject {
         generation += 1
         let current = generation
         state = .connecting
-        let startCols = cols
-        let startRows = rows
         task = Task { [weak self] in
-            do {
-                try await session.openShell(cols: startCols, rows: startRows) { inbound, outbound in
-                    await self?.didOpen(outbound, generation: current)
-                    for try await event in inbound {
-                        switch event {
-                        case .stdout(let buffer), .stderr(let buffer):
-                            let bytes = Array(buffer.readableBytesView)
-                            await self?.feed(bytes, generation: current)
-                        default:
-                            break
+            var attempts = 0
+            while !Task.isCancelled {
+                // Si la conexión se cayó (por ejemplo, con la app en segundo plano), se reconecta primero.
+                await session.checkConnection()
+                let connectionBefore = session.connectionID
+                let startCols = self?.cols ?? 80
+                let startRows = self?.rows ?? 24
+                do {
+                    try await session.openShell(cols: startCols, rows: startRows) { inbound, outbound in
+                        await self?.didOpen(outbound, generation: current)
+                        for try await event in inbound {
+                            switch event {
+                            case .stdout(let buffer), .stderr(let buffer):
+                                let bytes = Array(buffer.readableBytesView)
+                                await self?.feed(bytes, generation: current)
+                            default:
+                                break
+                            }
                         }
                     }
+                    if Task.isCancelled { return }
+                    // La terminal se cerró porque la conexión se reemplazó: se vuelve a abrir sola.
+                    if session.isConnected && session.connectionID != connectionBefore && attempts < 3 {
+                        attempts += 1
+                        self?.notice("Conexión restablecida")
+                        continue
+                    }
+                    self?.finish("La sesión de la terminal terminó.", generation: current)
+                } catch {
+                    if Task.isCancelled { return }
+                    if session.isConnected && SSHSession.isConnectionLost(error) && attempts < 2 {
+                        attempts += 1
+                        self?.notice("Reconectando…")
+                        try? await session.reconnect()
+                        continue
+                    }
+                    self?.finish(errorMessage(error), generation: current)
                 }
-                await self?.finish("La sesión de la terminal terminó.", generation: current)
-            } catch {
-                await self?.finish(errorMessage(error), generation: current)
+                return
             }
         }
     }
@@ -126,6 +147,12 @@ final class PTYController: ObservableObject {
             try? await outbound.changeSize(cols: currentCols, rows: currentRows, pixelWidth: 0, pixelHeight: 0)
         }
         focus()
+    }
+
+    /// Escribe un aviso en gris dentro de la terminal.
+    private func notice(_ text: String) {
+        let message = "\r\n\u{1B}[90m[\(text)]\u{1B}[0m\r\n"
+        terminalView?.feed(byteArray: Array(message.utf8)[...])
     }
 
     private func feed(_ bytes: [UInt8], generation: Int) {
@@ -203,6 +230,13 @@ struct SwiftTermView: UIViewRepresentable {
     func makeUIView(context: Context) -> SwiftTerm.TerminalView {
         let view = SwiftTerm.TerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         view.terminalDelegate = context.coordinator
+        // SwiftTerm redibuja con fondo transparente; sin un fondo sólido, las letras viejas se quedan
+        // encimadas al desplazarse (por ejemplo en `less`, `systemctl status` o al abrir el teclado).
+        view.nativeBackgroundColor = UIColor.black
+        view.nativeForegroundColor = UIColor(white: 0.9, alpha: 1)
+        view.backgroundColor = UIColor.black
+        view.isOpaque = true
+        view.font = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         controller.attach(view)
         return view
     }

@@ -105,6 +105,8 @@ final class SSHSession: ObservableObject {
     @Published private(set) var profile: ServerProfile?
     @Published private(set) var startPath = "/"
     @Published private(set) var isReconnecting = false
+    /// Cambia cada vez que se abre una conexión nueva (al conectar o reconectar).
+    @Published private(set) var connectionID = 0
     @Published var transfer: TransferState?
     @Published var fileClipboard: FileClipboard?
     /// Mensaje para mostrar en la lista de servidores después de desconectar.
@@ -155,6 +157,7 @@ final class SSHSession: ObservableObject {
 
         self.client = client
         self.sftp = sftp
+        self.connectionID += 1
         self.lastProfile = profile
         self.lastPassword = password
         if self.startPath != start { self.startPath = start }
@@ -197,11 +200,12 @@ final class SSHSession: ObservableObject {
         try? await oldClient?.close()
     }
 
-    private static func isConnectionLost(_ error: Error) -> Bool {
+    static func isConnectionLost(_ error: Error) -> Bool {
         if case SessionError.notConnected = error { return true }
         let text = String(describing: error).lowercased()
-        return text.contains("closed") || text.contains("eof") || text.contains("reset")
-            || text.contains("broken pipe") || text.contains("not connected") || text.contains("inactive")
+        return text.contains("closed") || text.contains("closure") || text.contains("creatingchannel")
+            || text.contains("eof") || text.contains("reset") || text.contains("broken pipe")
+            || text.contains("not connected") || text.contains("inactive")
     }
 
     /// Ejecuta la operación; si falla porque la conexión se cayó, reconecta y la reintenta una vez.
@@ -623,7 +627,6 @@ final class SSHSession: ObservableObject {
     /// Abre una terminal real (PTY) en el servidor. `perform` recibe la salida y el canal para escribir.
     func openShell(cols: Int, rows: Int,
                    perform: @escaping (TTYOutput, TTYStdinWriter) async throws -> Void) async throws {
-        await checkConnection()
         guard let client else { throw SessionError.notConnected }
         let request = SSHChannelRequestEvent.PseudoTerminalRequest(
             wantReply: true,
